@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kruskal's Algorithm Visualizer</title>
+  <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+  <style>
+    body {
+      background: linear-gradient(135deg, #0f172a, #1e1b4b, #312e81);
+      font-family: 'Inter', sans-serif;
+      color: #e2e8f0;
+    }
+    .card {
+      background: rgba(30, 41, 59, 0.85);
+      backdrop-filter: blur(8px);
+    }
+    input {
+      background-color: #1e293b;
+      color: #e2e8f0;
+      border: 1px solid #475569;
+    }
+    input::placeholder {
+      color: #94a3b8;
+    }
+    canvas {
+      border: 1px solid #475569;
+      border-radius: 10px;
+      background: #0f172a;
+    }
+    .btn-primary {
+      background: linear-gradient(90deg, #3b82f6, #6366f1);
+    }
+    .btn-primary:hover {
+      background: linear-gradient(90deg, #2563eb, #4f46e5);
+    }
+    .btn-green {
+      background: linear-gradient(90deg, #10b981, #059669);
+    }
+    .btn-green:hover {
+      background: linear-gradient(90deg, #059669, #047857);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-6">
+
+  <div class="card shadow-2xl rounded-2xl p-6 w-full max-w-4xl text-center">
+    <h1 class="text-2xl font-bold mb-4 text-indigo-400">🏭 Warehouse Network Optimizer</h1>
+    <p class="text-gray-400 mb-6">Visualize Kruskal’s Algorithm connecting all warehouses with minimum cost.</p>
+
+    <div class="grid grid-cols-3 gap-3 mb-4">
+      <input id="node1" type="text" placeholder="Warehouse 1" class="p-2 rounded">
+      <input id="node2" type="text" placeholder="Warehouse 2" class="p-2 rounded">
+      <input id="cost" type="number" placeholder="Connection Cost" class="p-2 rounded">
+    </div>
+
+    <div class="flex justify-center mb-4">
+      <button id="addEdge" class="btn-primary text-white px-4 py-2 rounded-lg shadow-md">Add Connection</button>
+    </div>
+
+    <h2 class="text-lg font-semibold mb-2 text-indigo-300">Connections:</h2>
+    <ul id="edgeList" class="list-disc list-inside text-gray-300 mb-4 text-left mx-auto w-fit"></ul>
+
+    <div class="flex justify-center mb-4">
+      <button id="findMST" class="btn-green text-white px-6 py-2 rounded-lg shadow-md">Find Minimum Cost</button>
+    </div>
+
+    <div id="result" class="mt-2 text-center text-xl font-semibold text-green-400"></div>
+
+    <div class="mt-6 flex justify-center">
+      <canvas id="graphCanvas" width="700" height="400"></canvas>
+    </div>
+  </div>
+
+  <script>
+    const edges = [];
+    const positions = {}; // warehouse coordinates on canvas
+    const canvas = document.getElementById("graphCanvas");
+    const ctx = canvas.getContext("2d");
+
+    function drawGraph(highlightEdges = []) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // draw edges
+      for (const e of edges) {
+        const { u, v, cost } = e;
+        const p1 = positions[u], p2 = positions[v];
+        if (!p1 || !p2) continue;
+
+        const isHighlight = highlightEdges.some(h => (h.u === u && h.v === v) || (h.u === v && h.v === u));
+
+        ctx.strokeStyle = isHighlight ? "#10b981" : "#64748b";
+        ctx.lineWidth = isHighlight ? 3 : 1.5;
+        ctx.beginPath();
+        ctx.moveTo(p1.x, p1.y);
+        ctx.lineTo(p2.x, p2.y);
+        ctx.stroke();
+
+        // label cost
+        const midX = (p1.x + p2.x) / 2;
+        const midY = (p1.y + p2.y) / 2;
+        ctx.fillStyle = isHighlight ? "#22c55e" : "#94a3b8";
+        ctx.font = "12px Arial";
+        ctx.fillText(`₹${cost}`, midX + 5, midY - 5);
+      }
+
+      // draw nodes
+      for (const node in positions) {
+        const { x, y } = positions[node];
+        ctx.beginPath();
+        ctx.arc(x, y, 18, 0, 2 * Math.PI);
+        ctx.fillStyle = "#3b82f6";
+        ctx.shadowBlur = 15;
+        ctx.shadowColor = "#6366f1";
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = "#1e1b4b";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.fillStyle = "#e2e8f0";
+        ctx.font = "bold 14px Arial";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(node, x, y);
+      }
+    }
+
+    document.getElementById("addEdge").addEventListener("click", () => {
+      const u = document.getElementById("node1").value.trim();
+      const v = document.getElementById("node2").value.trim();
+      const cost = parseInt(document.getElementById("cost").value);
+
+      if (!u || !v || isNaN(cost)) {
+        alert("Please enter valid warehouse names and connection cost!");
+        return;
+      }
+
+      edges.push({ u, v, cost });
+      document.getElementById("edgeList").innerHTML = edges
+        .map(e => `<li>${e.u} — ${e.v} : ₹${e.cost}</li>`)
+        .join("");
+
+      // Randomly position new nodes if not already on canvas
+      if (!positions[u]) positions[u] = { x: Math.random() * 600 + 50, y: Math.random() * 300 + 50 };
+      if (!positions[v]) positions[v] = { x: Math.random() * 600 + 50, y: Math.random() * 300 + 50 };
+
+      drawGraph();
+      document.getElementById("node1").value = "";
+      document.getElementById("node2").value = "";
+      document.getElementById("cost").value = "";
+    });
+
+    function find(parent, i) {
+      if (parent[i] === i) return i;
+      return parent[i] = find(parent, parent[i]);
+    }
+
+    function union(parent, rank, x, y) {
+      const xroot = find(parent, x);
+      const yroot = find(parent, y);
+      if (rank[xroot] < rank[yroot]) parent[xroot] = yroot;
+      else if (rank[xroot] > rank[yroot]) parent[yroot] = xroot;
+      else {
+        parent[yroot] = xroot;
+        rank[xroot]++;
+      }
+    }
+
+    document.getElementById("findMST").addEventListener("click", () => {
+      if (edges.length === 0) {
+        alert("Add at least one connection!");
+        return;
+      }
+
+      const nodes = [...new Set(edges.flatMap(e => [e.u, e.v]))];
+      const nodeIndex = Object.fromEntries(nodes.map((n, i) => [n, i]));
+
+      let result = [];
+      let i = 0, e = 0;
+      edges.sort((a, b) => a.cost - b.cost);
+      const parent = [], rank = [];
+      for (let n = 0; n < nodes.length; n++) {
+        parent[n] = n;
+        rank[n] = 0;
+      }
+
+      while (e < nodes.length - 1 && i < edges.length) {
+        const { u, v, cost } = edges[i++];
+        const x = find(parent, nodeIndex[u]);
+        const y = find(parent, nodeIndex[v]);
+        if (x !== y) {
+          e++;
+          result.push({ u, v, cost });
+          union(parent, rank, x, y);
+        }
+      }
+
+      const totalCost = result.reduce((sum, e) => sum + e.cost, 0);
+      document.getElementById("result").innerHTML = `
+        ✅ Minimum Total Cost: <span class="text-indigo-400">₹${totalCost}</span><br/>
+        <span class="text-gray-400 text-sm">(Selected Edges: ${result.map(r => `${r.u}-${r.v}`).join(", ")})</span>
+      `;
+
+      drawGraph(result); // highlight MST edges
+    });
+
+    drawGraph();
+  </script>
+</body>
+</html>
